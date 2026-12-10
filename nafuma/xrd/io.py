@@ -12,7 +12,7 @@ import xml.etree.ElementTree as ET
 
 
 import nafuma.auxillary as aux
-
+import nafuma.xrd.analytics as analyze
 
 def get_image_array(path):
 
@@ -834,7 +834,73 @@ def revert_offset(diffractogram,which=None):
         diffractogram['2th'] = diffractogram['2th_org']
 
     return diffractogram
+'''
+def load_reflection_table(data: dict, reflections_params: dict, options={}):
 
+    required_options = ['ref_wavelength', 'to_wavelength']
+
+    default_options = {
+        'ref_wavelength': 1.54059,
+        'to_wavelength': None
+    }
+
+    options = aux.update_options(options=options, required_options=required_options, default_options=default_options)
+
+    # VESTA outputs the file with a header that has a space between the parameter and units - so there is some extra code to rectify the issue
+    # that ensues from this formatting
+    reflections = pd.read_csv(reflections_params['path'], delim_whitespace=True)
+
+
+
+    # Remove the extra column that appears from the headers issue
+    reflections.drop(reflections.columns[-1], axis=1, inplace=True)
+
+    with open(reflections_params['path'], 'r') as f:
+        line = f.readline()
+
+        headers = line.split()
+
+        # Delete the fourth element which is '(Å)'
+        del headers[4]
+
+        # Change name of column to avoid using greek letters
+        headers[7] = '2th'
+
+    # Set the new modified headers as the headers of 
+    reflections.columns = headers
+        ### troubleshooting
+    print(reflections[['d']].head())
+    print(reflections['d'].dtype)
+    print(reflections['d'].isna().sum())
+    ###
+    #reflections = translate_wavelengths(data=reflections, wavelength=options['ref_wavelength'], to_wavelength=options['to_wavelength'])
+
+    if 'heatmap' in data.keys():
+        
+        start_2th, stop_2th = data['diffractogram'][0]['2th'].min(), data['diffractogram'][0]['2th'].max()
+        len_2th = stop_2th - start_2th 
+        #print(start_2th, stop_2th, len_2th)
+        
+        start_heatmap, stop_heatmap = 0, data['heatmap'].shape[1]
+        len_heatmap = stop_heatmap - start_heatmap
+        #print(start_heatmap, stop_heatmap, len_heatmap)
+
+        scale = len_heatmap/len_2th
+
+        #print(scale)
+        #print(stop_2th * scale)
+
+        reflections['heatmap'] = (reflections['2th']-start_2th) * scale
+    
+    reflections['q'] = 2 * np.pi / reflections['d']
+
+    Q_from_d = 2*np.pi / reflections['d']
+    Q_from_2th = analyze.twotheta_to_Q(reflections['2th'], options['to_wavelength'])
+
+    print("max diff:", np.max(np.abs(Q_from_d - Q_from_2th)))
+
+    return reflections
+'''
 def load_reflection_table(data: dict, reflections_params: dict, options={}):
 
     required_options = ['ref_wavelength', 'to_wavelength']
@@ -867,7 +933,8 @@ def load_reflection_table(data: dict, reflections_params: dict, options={}):
     # Set the new modified headers as the headers of 
     reflections.columns = headers
 
-    reflections = translate_wavelengths(data=reflections, wavelength=options['ref_wavelength'], to_wavelength=options['to_wavelength'])
+    #Trying to skip going via wavelengths
+    #reflections = translate_wavelengths(data=reflections, wavelength=options['ref_wavelength'], to_wavelength=options['to_wavelength'])
 
     if 'heatmap' in data.keys():
         
@@ -887,8 +954,6 @@ def load_reflection_table(data: dict, reflections_params: dict, options={}):
         reflections['heatmap'] = (reflections['2th']-start_2th) * scale
 
     return reflections
-
-
 
 def translate_wavelengths(data: pd.DataFrame, wavelength: float, to_wavelength=None) -> pd.DataFrame:
     # FIXME Somewhere here there is an invalid arcsin-argument. Not sure where.

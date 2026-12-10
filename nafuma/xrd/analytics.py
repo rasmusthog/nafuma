@@ -11009,6 +11009,40 @@ def set_refined_as_startval(s, parameter_name,string_to_replace=None):
         s = s.replace(string_to_replace, refined_val)
     return s
 
+def set_refined_as_startval_v5(s, parameter_name):
+    #fixes issue where there are more than one instances of the parameter of interest, and one of these instances are locked (typical in ifdef-loop where e.g. #ifdef refine)
+    lines_with_parameter = []
+    lines = s.split('\n')
+
+    for line in lines:
+        tokens = line.strip().split()
+
+        if (
+            len(tokens) > 2
+            and tokens[0] in ["prm", "local"]
+            and not tokens[1].startswith("!")
+            and (
+                (tokens[1] == parameter_name and "=" in tokens[2])
+                or tokens[1] == parameter_name + "="
+            )
+        ):
+            lines_with_parameter.append(line)
+
+    if len(lines_with_parameter) == 0:
+        if "!" + parameter_name not in s:
+            print("no match for " + parameter_name + " even though no !" + parameter_name + " exists!")
+        return s
+
+    for matching_line in lines_with_parameter:
+        if "`_" in matching_line:
+            refined_val = matching_line.split("`_")[0].split(";:")[-1].strip()
+
+            new_line = "prm " + parameter_name + " = " + refined_val + " ;: 0"
+
+            s = s.replace(matching_line, new_line)
+
+    return s
+
 def set_refined_as_startval_v4(s, parameter_name):
     #intended to put refined value as starting value before plotting (no need for further refinement
     lines_with_parameter = []
@@ -11442,3 +11476,64 @@ def add_error_to_value_v3(value, error,multiplyer=False):
 
             #print("{} +/- {} has been rewritten into {}".format(value, error, value_with_error))
     return value_with_error
+
+def translate_vesta_to_Cu_vestaformat(infile, lambda_to=1.54059):
+    # =========================
+    # Load original file
+    # =========================
+    df = pd.read_csv(infile, delim_whitespace=True)
+    print("test")
+    # =========================
+    # Normalize columns
+    # =========================
+    if "d_A" in df.columns:
+        d = df["d_A"].astype(float)
+    elif "d" in df.columns:
+        d = df["d"].astype(float)
+    else:
+        raise ValueError("No d-spacing column found.")
+
+    # =========================
+    # Compute 2theta (NO filtering)
+    # =========================
+    arg = lambda_to / (2 * d)
+
+    df["2θ"] = 2 * np.degrees(np.arcsin(np.clip(arg, -1, 1)))
+
+    # =========================
+    # Rebuild VESTA-style columns
+    # =========================
+    df_out = pd.DataFrame()
+
+    df_out["h"] = df["h"]
+    df_out["k"] = df["k"]
+    df_out["l"] = df["l"]
+
+    # IMPORTANT: use ALL values (no filtering!)
+    df_out["d"] = d.values
+    df_out["(Å)"] = [""] * len(df_out)
+
+    df_out["F(real)"] = df["F(real)"]
+    df_out["F(imag)"] = df["F(imag)"]
+    df_out["|F|"] = df["|F|"]
+
+    df_out["2θ"] = df["2θ"]
+
+    for col in ["I", "M", "ID(λ)", "Phase"]:
+        if col in df.columns:
+            df_out[col] = df[col]
+
+    # =========================
+    # Save
+    # =========================
+    folder = os.path.dirname(infile)
+    filename = os.path.basename(infile)
+    name, ext = os.path.splitext(filename)
+
+    outfile = os.path.join(folder, name + "_translated_to_Cu" + ext)
+    
+    df_out.to_csv(outfile, sep="\t", index=False)
+
+    print(f"Saved VESTA-compatible file:\n{outfile}")
+
+    return outfile
