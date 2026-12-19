@@ -1884,9 +1884,9 @@ color_dict = {
     'li2mno'   : '#A6611A',  # Testing 
     'li2mno2': '#5C4033',
     'Al'     : 'silver',
-    'dmno'     : "#B2DEF3",# lighter blue than dis (almost white),
-    'mno'     :  "#B2DEF3",  # lighter blue than dis (almost white),
-    'MNO'     :  "#B2DEF3",  # lighter blue than dis (almost white),
+    'dmno'     : "darkgray",#B2DEF3",# lighter blue than dis (almost white),
+    'mno'     :  "darkgray",#B2DEF3",  # lighter blue than dis (almost white),
+    'MNO'     :  "darkgray",#B2DEF3",  # lighter blue than dis (almost white),
 
 }
 
